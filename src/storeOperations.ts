@@ -1,43 +1,16 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+export { baht, bahtInput, parseMoney } from './shared/money';
 
-export type Transfer = {
-  serviceType?: 'TRANSFER' | 'ELECTRICITY';
-  id: string;
-  principal: number;
-  fee: number;
-  /** Included in fee; preserves the configured service fee as fee - rounding. */
-  rounding?: number;
-  cashReceived: number;
-  change: number;
-  bank: string;
-  reference: string;
-  note: string;
-  staff: string;
-  createdAt: string;
-  cancelledAt: string | null;
-  cancelReason: string | null;
-};
-
-export type TransferTotals = { records: number; count: number; principal: number; fee: number; rounding?: number; cash: number; change: number };
+export type { Transfer, TransferTotals } from './features/transfers/transfer.types';
 export type StoreSettings = { defaultFee: number; electricityFee: number; gasDeliveryFee: number; topupAmount: number };
 export type StockProduct = { id: number; name: string; barcode: string; stock: number; unit: string };
 
-const money = new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' });
 const timestamp = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' });
 const month = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit' });
 
-export const baht = (satang: number) => money.format(satang / 100);
 export const dateTime = (value: string) => timestamp.format(new Date(value));
 export const currentMonth = () => month.format(new Date());
-export const bahtInput = (satang: number) => (satang / 100).toFixed(2);
-
-export function parseMoney(value: string) {
-  if (!/^\d{1,9}(\.\d{1,2})?$/.test(value)) return null;
-  const [whole, fraction = ''] = value.split('.');
-  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-}
-
 export function errorText(error: unknown, fallback = 'ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง') {
   return axios.isAxiosError(error) && typeof error.response?.data?.error === 'string'
     ? error.response.data.error : fallback;

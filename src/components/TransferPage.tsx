@@ -1,110 +1,22 @@
-import { useId, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
-import axios from 'axios';
+import { useId } from 'react';
 import ActionKeypad from './ActionKeypad';
 import CashShortcuts from './CashShortcuts';
-import { baht, bahtInput, dateTime, errorText, operationId, parseMoney, useOperationData } from '../storeOperations';
+import { baht, bahtInput } from '../shared/money';
+import { dateTime } from '../storeOperations';
 import type { CompletionDetails } from './TransactionCompletion';
-import type { Transfer, TransferTotals } from '../storeOperations';
+import type { TransferService } from '../features/transfers/transfer.types';
+import { useTransferPage } from '../features/transfers/useTransferPage';
 
-type TransferData = { totals: TransferTotals; records: Transfer[]; defaultFee: number };
-type Props = { api: string; sessionId: string; isOwner: boolean; isShopOpen: boolean; service?: 'TRANSFER' | 'ELECTRICITY'; onComplete?: (notice: CompletionDetails) => void };
+type Props = { api: string; sessionId: string; isOwner: boolean; isShopOpen: boolean; service?: TransferService; onComplete?: (notice: CompletionDetails) => void };
 const banks = ['กสิกรไทย', 'ไทยพาณิชย์', 'กรุงไทย', 'กรุงเทพ', 'กรุงศรี', 'ออมสิน', 'ธ.ก.ส.', 'ทหารไทยธนชาต', 'พร้อมเพย์', 'อื่น ๆ'];
 const logos = ['KBANK', 'SCB', 'KTB', 'BBL', 'BAY', 'GSB', 'BAAC', 'TTB', 'PromptPay'];
-const emptyForm = { principal: '', fee: null as string | null, cash: '', bank: '', reference: '', note: '' };
 
 export default function TransferPage({ api, sessionId, isOwner, isShopOpen, service = 'TRANSFER', onComplete }: Props) {
   const formId = useId();
-  const electricity = service === 'ELECTRICITY';
-  const principalLabel = electricity ? 'ยอดค่าไฟ' : 'ยอดโอน';
-  const path = `${api}/api/app-sessions/${encodeURIComponent(sessionId)}/${electricity ? 'electricity' : 'transfers'}`;
-  const [revision, setRevision] = useState(0);
-  const { data, loading, error } = useOperationData<TransferData>(path, revision);
-  const [form, setForm] = useState(emptyForm);
-  const [amountField, setAmountField] = useState<'principal' | 'fee'>('principal');
-  const [replaceAmount, setReplaceAmount] = useState(false);
-  const [review, setReview] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [failure, setFailure] = useState('');
-  const [cancel, setCancel] = useState<Transfer>();
-  const [reason, setReason] = useState('');
-  const pending = useRef<{ key: string; id: string } | null>(null);
-  const principalInput = useRef<HTMLInputElement>(null);
-  const refresh = () => setRevision((value) => value + 1);
-  const feeValue = form.fee ?? (data ? bahtInput(data.defaultFee) : '');
-  const principal = parseMoney(form.principal);
-  const fee = parseMoney(feeValue);
-  const cash = parseMoney(form.cash);
-  const subtotal = principal !== null && fee !== null ? principal + fee : null;
-  const rounding = electricity && subtotal !== null ? (100 - subtotal % 100) % 100 : 0;
-  const due = subtotal !== null ? subtotal + rounding : null;
-  const difference = due !== null && cash !== null ? cash - due : null;
-
-  function update(field: keyof typeof emptyForm, value: string) {
-    setReplaceAmount(false);
-    setForm((previous) => ({ ...previous, [field]: value }));
-  }
-
-  function enterKey(key: string) {
-    const field = review ? 'cash' : amountField;
-    const value = (field === 'fee' ? feeValue : form[field]) || '';
-    const next = key === 'ล้าง' ? '' : key === 'ลบ' ? value.slice(0,-1) : (replaceAmount ? '' : value) + key;
-    if (!/^\d{0,9}(?:\.\d{0,2})?$/.test(next)) return;
-    update(field, next === '.' ? '0.' : next);
-    setReplaceAmount(false);
-  }
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (busy || !isShopOpen) return;
-    if (!review) { if (principal && fee !== null && (electricity || form.bank)) setReview(true); return; }
-    setNotice('');
-    setFailure('');
-    if (!principal || fee === null || cash === null || difference === null || difference < 0) {
-      setFailure(`ตรวจ${principalLabel} ค่าบริการ และเงินสดรับอีกครั้ง`);
-      return;
-    }
-    const body = { principal, fee: fee + rounding, ...(electricity ? { rounding } : {}), cashReceived: cash, bank: electricity ? '' : form.bank, reference: electricity ? form.reference : '', note: form.note };
-    const key = JSON.stringify(body);
-    if (pending.current?.key !== key) pending.current = { key, id: operationId() };
-    setBusy(true);
-    try {
-      await axios.post(path, { ...body, id: pending.current.id });
-      pending.current = null;
-      setNotice(`บันทึกแล้ว · ${principalLabel} ${baht(principal)} · ทอน ${baht(difference)}`);
-      onComplete?.({ title: 'ทำรายการสำเร็จ', detail: `${electricity ? 'จ่ายค่าไฟ' : 'รับโอนเงิน'} · ${baht(due!)}`, change: difference / 100 });
-      setForm(emptyForm);
-      setAmountField('principal'); setReplaceAmount(false);
-      setReview(false);
-      refresh();
-    } catch (err) {
-      setFailure(errorText(err));
-    } finally {
-      setBusy(false);
-      requestAnimationFrame(() => principalInput.current?.focus());
-    }
-  }
-
-
-  async function cancelTransfer(event: FormEvent) {
-    event.preventDefault();
-    if (!cancel || !reason.trim() || busy) return;
-    setBusy(true);
-    setNotice('');
-    setFailure('');
-    try {
-      await axios.post(`${path}/${cancel.id}/cancel`, { reason });
-      setCancel(undefined);
-      setReason('');
-      setNotice('ยกเลิกบันทึกรายการแล้ว');
-      refresh();
-    } catch (err) {
-      setFailure(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { electricity, principalLabel, data, loading, error, form, amountField, setAmountField,
+    setReplaceAmount, review, setReview, busy, notice, failure, cancel, setCancel, reason, setReason,
+    principalInput, refresh, feeValue, principal, fee, cash, subtotal, rounding, due, difference,
+    update, enterKey, save, cancelTransfer } = useTransferPage({ api, sessionId, isShopOpen, service, onComplete });
 
   return (
     <div className="operation-page transfer-page">
