@@ -50,7 +50,7 @@ export function parsePosVoice(text: string): PosVoiceDraft {
 }
 export function findVoiceProducts(line: PosVoiceLine, products: VoiceProduct[]) {
   const name = normalizeVoiceText(line.name);
-  const available = products.filter(p => p.price > 0 && normalizeVoiceUnit(p.unit) === normalizeVoiceUnit(line.unit));
+  const available = products.filter(p => p.price > 0);
   const exact = available.filter(p => normalizeVoiceText(p.name) === name || normalizeVoiceText(p.barcode) === name);
   return exact.length ? exact : available.filter(p => normalizeVoiceText(p.name).includes(name));
 }

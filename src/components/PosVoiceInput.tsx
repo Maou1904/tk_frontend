@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import VoiceOrderInput from './VoiceOrderInput';
-import { findVoiceProducts, parsePosVoice, validatePosVoiceDraft } from '../features/pos/pos.voice';
+import { findVoiceProducts, normalizeVoiceUnit, parsePosVoice, validatePosVoiceDraft } from '../features/pos/pos.voice';
 import type { PosVoiceDraft, PosVoiceLine, VoiceProduct } from '../features/pos/pos.voice';
 
 interface Props {
@@ -53,9 +53,12 @@ export default function PosVoiceInput({ api, products, cart, active, onAdd }: Pr
             onChange={e => setSelected(previous => ({ ...previous, [i]: Number(e.target.value) }))}>
             <option value="">พบหลายสินค้า กรุณาเลือก</option>
             {candidates.map(p => <option key={p.id} value={p.id}>{p.name} · {p.unit} · ฿{p.price.toFixed(2)}</option>)}
-          </select> : <span>{product ? `${product.name} · ฿${product.price.toFixed(2)} / ${product.unit}` : 'ไม่พบสินค้าที่ชื่อตรงและใช้หน่วยนี้ ลองแก้ชื่อหรือหน่วย'}</span>}
+          </select> : <span>{product ? `${product.name} · ฿${product.price.toFixed(2)} / ${product.unit}` : 'ไม่พบสินค้าที่ชื่อตรง ลองแก้ชื่อสินค้าให้ใกล้เคียงกับในร้าน'}</span>}
         </label>
-        {product && <small>คงเหลือ {product.stock} {product.unit}</small>}
+        {product && <>
+          {normalizeVoiceUnit(product.unit) !== normalizeVoiceUnit(line.unit) && <small>เพิ่ม {line.quantity} {product.unit} ตามหน่วยขายของร้าน · หน่วยที่พูด: {line.unit}</small>}
+          <small>คงเหลือ {product.stock} {product.unit}</small>
+        </>}
       </div>)}
       {!enough && resolved.every(r => r.product) && <p role="status">สินค้าไม่พอเมื่อรวมกับรายการในบิล กรุณาแก้จำนวน</p>}
       <div className="pos-voice-review-actions">

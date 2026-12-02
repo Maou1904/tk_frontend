@@ -11,6 +11,8 @@ const products = [
   { id: 1, name: 'ถ่านดำ', barcode: '101', price: 25, stock: 6, unit: 'ถุง' },
   { id: 2, name: 'ถ่านอัด', barcode: '102', price: 30, stock: 5, unit: 'ถุง' },
   { id: 3, name: 'น้ำ', barcode: '103', price: 10, stock: 5, unit: 'ขวด' },
+  { id: 4, name: 'น้ำเปล่า เซเว่น 1.5 ลิตร', barcode: '104', price: 15, stock: 5, unit: 'ชิ้น' },
+  { id: 5, name: 'ถ่านอัด', barcode: '105', price: 150, stock: 5, unit: 'แพ็ค' },
 ];
 const errors = [], writes = [];
 async function setup({ ai = false, failedAI = false, delayedAI = false, unsupported = false } = {}) {
@@ -39,6 +41,7 @@ async function setup({ ai = false, failedAI = false, delayedAI = false, unsuppor
     if (pathname.endsWith('/cart/voice-items')) {
       for (const line of req.postDataJSON().items) {
         const p = products.find(p => p.id === line.productId);
+        assert.equal(line.unit, p.unit, 'cart must use the selected inventory sales unit');
         const old = cart.find(l => l.id === String(p.id));
         if (old) old.quantity += line.quantity;
         else cart.push({ ...p, id: String(p.id), quantity: line.quantity, discount: 0, item_type: 'PRODUCT' });
@@ -78,7 +81,18 @@ try {
   await type(page, 'ถ่านดำ 3 ถุง');
   assert.equal(await page.getByRole('button', { name: 'เพิ่มลงบิล', exact: true }).isDisabled(), true);
   await type(page, 'ถ่านดำ 2 ขวด');
+  assert.match(await page.getByLabel('ตรวจรายการจากเสียง').innerText(), /เพิ่ม 2 ถุง ตามหน่วยขายของร้าน/);
+  assert.equal(await page.getByRole('button', { name: 'เพิ่มลงบิล', exact: true }).isDisabled(), false);
+  await type(page, 'น้ำเปล่าเซเว่น 1.5 ลิตร 2 ขวด');
+  assert.match(await page.getByLabel('ตรวจรายการจากเสียง').innerText(), /เพิ่ม 2 ชิ้น ตามหน่วยขายของร้าน/);
+  await page.getByRole('button', { name: 'เพิ่มลงบิล', exact: true }).click();
+  await page.getByText('เพิ่มลงบิลแล้ว', { exact: true }).waitFor();
+  assert.equal(app.cart().find(l => l.id === '4').quantity, 2);
+  await type(page, 'ถ่านขาว 1 ถุง');
   assert.match(await page.getByLabel('ตรวจรายการจากเสียง').innerText(), /ไม่พบสินค้า/);
+  assert.equal(await page.getByRole('button', { name: 'เพิ่มลงบิล', exact: true }).isDisabled(), true);
+  await type(page, 'ถ่านอัด 1 ถุง');
+  assert.equal(await page.getByLabel('เลือกสินค้าสำหรับ ถ่านอัด').locator('option').count(), 3);
   assert.equal(await page.getByRole('button', { name: 'เพิ่มลงบิล', exact: true }).isDisabled(), true);
   await type(page, 'ถ่าน 1 ถุง');
   assert.equal(await page.getByRole('button', { name: 'เพิ่มลงบิล', exact: true }).isDisabled(), true);
@@ -105,6 +119,12 @@ try {
     await ai.page.getByLabel('ตรวจรายการจากเสียง').waitFor();
     assert.equal(ai.parses(), 1);
     assert.match(await ai.page.locator('.gas-voice-feedback').innerText(), failedAI ? /แยกคำพื้นฐาน/ : /AI ในคอมช่วย/);
+    if (failedAI) {
+      await type(ai.page, 'น้ำเปล่าเซเว่น 1.5 ลิตร 2 ขวด');
+      await ai.page.getByLabel('ตรวจรายการจากเสียง').waitFor();
+      assert.match(await ai.page.getByLabel('ตรวจรายการจากเสียง').innerText(), /เพิ่ม 2 ชิ้น ตามหน่วยขายของร้าน/);
+      assert.equal(await ai.page.getByRole('button', { name: 'เพิ่มลงบิล', exact: true }).isDisabled(), false);
+    }
     assert.equal(ai.cart().length, 0); await ai.context.close();
   }
   const cancel = await setup({ ai: true, delayedAI: true });

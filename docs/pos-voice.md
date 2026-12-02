@@ -6,10 +6,12 @@ typing or using the keyboard's microphone also works. Separate multiple products
 with **แล้วก็**, a comma or a newline (at most ten lines).
 
 Review the matched inventory products, quantities and units, then tap
-**เพิ่มลงบิล**. Similar names require a selection. Only the shop's existing sales
-units are accepted; the feature does not convert bags into packs or create new
-products. Counts are whole numbers from 1 to 1,000. Checkout and payment use the
-existing workflow.
+**เพิ่มลงบิล**. Matching uses product names regardless of the spoken unit, so
+**น้ำเปล่าเซเว่น 1.5 ลิตร 2 ขวด** can match inventory using a different sales unit.
+The review shows the inventory unit when it differs; the spoken count is added
+in that inventory unit without pack/size conversion. Similar names, including
+identical names with different units, require a selection. Counts are whole
+numbers from 1 to 1,000. Checkout and payment use the existing workflow.
 
 The local AI worker shared with gas orders uses the `pos-voice-schema.js` schema
 for `/api/pos/voice/parse`. The backend and worker validate extracted fields
