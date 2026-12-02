@@ -19,6 +19,7 @@ import StockDocuments from './components/StockDocuments';
 import WarehouseStock from './components/WarehouseStock';
 import StoreSettingsPage from './components/StoreSettingsPage';
 import GasVoiceInput from './components/GasVoiceInput';
+import PosVoiceInput from './components/PosVoiceInput';
 import { gasSizeFromName, parseGasVoice, resolveVoiceGasOrder } from './gasVoice';
 import type { GasVoiceDraft } from './gasVoice';
 import { baht, errorText, operationId } from './storeOperations';
@@ -2565,6 +2566,21 @@ export default function App() {
     void handleBarcodeValue(barcodeInput, 'desktop');
   }
 
+  async function addPosVoiceItems(items: { productId: number; quantity: number; unit: string }[]) {
+    if (!requireShopOpen(setPosNotice)) return { ok: false, message: 'เปิดร้านก่อนเพิ่มรายการขาย' };
+    try {
+      const { data } = await axios.post<CartSessionResponse>(
+        `${API_BASE_URL}/api/pos-sessions/${encodeURIComponent(scanSessionId)}/cart/voice-items`, { items },
+      );
+      applyCartSession(data);
+      setPosNotice('เพิ่มรายการจากเสียงลงบิลแล้ว ตรวจบิลและรับเงินได้ตามปกติ');
+      return { ok: true, message: 'เพิ่มลงบิลแล้ว' };
+    } catch (error) {
+      return { ok: false, message: axios.isAxiosError(error) && typeof error.response?.data?.error === 'string'
+        ? error.response.data.error : 'เพิ่มรายการไม่สำเร็จ ตรวจการเชื่อมต่อและรายการในบิลก่อนลองอีกครั้ง' };
+    }
+  }
+
   const stopCameraScanner = useCallback(() => {
     cameraGenerationRef.current += 1;
     scannerStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -4297,6 +4313,9 @@ export default function App() {
 
 
           </div>
+
+          <PosVoiceInput api={API_BASE_URL} products={stockItems} cart={posCart}
+            active={!posCheckoutOpen && !sessionQrOpen && !mobileScannerOpen} onAdd={addPosVoiceItems} />
 
           {sessionQrOpen && (
             <div className="session-qr-overlay" role="presentation" onClick={() => setSessionQrOpen(false)}>

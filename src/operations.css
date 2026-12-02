@@ -249,6 +249,15 @@ dialog.shop-wizard {width:min(760px,calc(100% - 1rem));max-height:92dvh;overflow
 .gas-voice-parser-status {display:flex;align-items:center;gap:6px;color:var(--color-muted);font-size:.75rem;line-height:1.5}
 .gas-voice-parser-status > span {width:6px;height:6px;border-radius:50%;background:#8b96a5;flex-shrink:0}
 .gas-voice-parser-status.online > span {background:var(--color-primary)}
+.pos-voice-input {margin:14px 0;min-width:0}
+.pos-voice-input .gas-voice-panel {background:var(--color-surface-soft);border-radius:12px}
+.pos-voice-review {display:grid;gap:12px;padding:16px;border:1px solid var(--color-border-soft);border-radius:12px;margin-top:10px}
+.pos-voice-line {display:grid;gap:4px;padding-bottom:10px;border-bottom:1px solid var(--color-border-soft);overflow-wrap:anywhere}
+.pos-voice-line label {display:grid;gap:6px;min-width:0}
+.pos-voice-line select {width:100%;min-height:48px;font-size:1rem}
+.pos-voice-line small {color:var(--color-muted)}
+.pos-voice-review-actions {display:flex;gap:10px;flex-wrap:wrap}
+.pos-voice-review-actions button {min-height:48px}
 .gas-brands {grid-template-columns:repeat(2,minmax(0,1fr))}
 .gas-brands button {display:flex;align-items:center;justify-content:center;gap:14px;min-height:96px;font-size:1.45rem}
 .gas-brands img {width:80px;height:58px;object-fit:contain;background:white;border-radius:8px;padding:4px}

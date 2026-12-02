@@ -200,7 +200,7 @@ try {
   await page.getByRole('button', { name: 'แตะเพื่อพูด' }).click();
   await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'ขายหน้าร้าน' }).click();
   assert.ok(await page.evaluate(() => window.__voice.aborts > 0));
-  assert.equal(await page.locator('.gas-voice-panel').count(), 0);
+  assert.equal(await page.getByRole('region', { name: 'พูดรับออร์เดอร์แก๊ส', exact: true }).count(), 0);
   await context.close();
 
   const fallback = await setup({ unsupported: true });
